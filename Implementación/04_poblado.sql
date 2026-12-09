@@ -1,4 +1,5 @@
 -- Poblado de la base de datos, inserción de datos
+-- Verificar si postgres es realmente superusuario
 
 BEGIN;
 
@@ -258,7 +259,7 @@ INSERT INTO proveedor_especializacion (nro_matricula, id_especializacion) VALUES
 
 -- tipo_servicio: 15 registros
 INSERT INTO tipo_servicio (id_tipo_servicio, nombre, cant_medicos_asist, cant_enferm_asist, id_especializacion_requerida, es_internacion) VALUES
-    (1, 'Internación', 0, 1, 1, TRUE),
+    (1, 'Internación', 0, 1, NULL, TRUE),
     (2, 'Cardiología', 0, 1, 2, FALSE),
     (3, 'Pediatría', 0, 1, 3, FALSE),
     (4, 'Medicina general', 0, 1, 4, FALSE),

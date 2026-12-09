@@ -81,7 +81,8 @@ CREATE TABLE horariocentro (
   horario_apertura TIME NOT NULL,
   horario_cierre TIME NOT NULL,
   id_centro INTEGER NOT NULL REFERENCES centro (id_centro),
-  CHECK (horario_apertura < horario_cierre)
+  -- Se permite que el horario continúe durante la madrugada del día siguiente.
+  CHECK (horario_apertura <> horario_cierre)
 );
 
 -- Profesionales
@@ -106,9 +107,12 @@ CREATE TABLE proveedor (
 );
 
 CREATE TABLE proveedor_especializacion (
-  nro_matricula INTEGER REFERENCES proveedor (nro_matricula),
-  id_especializacion INTEGER REFERENCES especializacion (id_especializacion),
-  PRIMARY KEY (nro_matricula, id_especializacion)
+  nro_matricula INTEGER NOT NULL REFERENCES proveedor (nro_matricula),
+  id_especializacion INTEGER NOT NULL REFERENCES especializacion (id_especializacion),
+  fecha_alta DATE NOT NULL DEFAULT CURRENT_DATE,
+  fecha_baja DATE,
+  PRIMARY KEY (nro_matricula, id_especializacion, fecha_alta),
+  CHECK (fecha_baja IS NULL OR fecha_baja >= fecha_alta)
 );
 
 --  Servicios
@@ -136,14 +140,18 @@ CREATE TABLE horarioservicio (
   horario_apertura TIME NOT NULL,
   horario_cierre TIME NOT NULL,
   id_servicio INTEGER NOT NULL REFERENCES servicio (id_servicio),
-  CHECK (horario_apertura < horario_cierre)
+  -- Se permite que el horario continúe durante la madrugada del día siguiente.
+  CHECK (horario_apertura <> horario_cierre)
 );
 
 CREATE TABLE asignacionservicio (
-  id_servicio INTEGER REFERENCES servicio (id_servicio),
-  nro_matricula INTEGER REFERENCES proveedor (nro_matricula),
+  id_servicio INTEGER NOT NULL REFERENCES servicio (id_servicio),
+  nro_matricula INTEGER NOT NULL REFERENCES proveedor (nro_matricula),
   rol rolasignacion NOT NULL,
-  PRIMARY KEY (id_servicio, nro_matricula)
+  fecha_alta DATE NOT NULL DEFAULT CURRENT_DATE,
+  fecha_baja DATE,
+  PRIMARY KEY (id_servicio, nro_matricula, fecha_alta),
+  CHECK (fecha_baja IS NULL OR fecha_baja >= fecha_alta)
 );
 
 --  Atencion

@@ -43,7 +43,7 @@ ORDER BY ci.nombre;
 -- Esperado: centros que ofrecen el tipo de servicio indicado
 -- y cuyo horario incluye el día y la hora de ejecución.
 -- La función utiliza la hora de Argentina.
--- El ID 1 corresponde al servicio en los datos cargados.
+-- El ID 1 corresponde al id del tipo servicio en los datos cargados.
 -- ------------------------------------------------------------
 
 SELECT *
@@ -55,10 +55,12 @@ FROM fn_centros_abiertos_por_servicio(1);
 -- por centro, organizados por barrio. RANK conserva empates.
 -- ------------------------------------------------------------
 
+
 WITH paciente_por_medico AS (
-    SELECT 
-        b.nombre as barrio,
+    SELECT
+        b.nombre AS barrio,
         c.nombre AS centro,
+        c.id_centro,
         p.nombre || ' ' || p.apellido AS medico,
         p.nro_matricula,
         COUNT(DISTINCT hc.paciente_dni) AS cantidad_pacientes
@@ -70,25 +72,26 @@ WITH paciente_por_medico AS (
     JOIN centro c
         ON c.id_centro = s.id_centro
     JOIN barrio b
-        ON c.id_barrio = b.id_barrio
-    WHERE p.tipo_profesional = 'Medico' --Filtramos solo los médicos
+        ON b.id_barrio = c.id_barrio
+    WHERE p.tipo_profesional = 'Medico'
     GROUP BY
         b.nombre,
         c.nombre,
+        c.id_centro,
         p.nombre,
         p.apellido,
         p.nro_matricula
 ),
 ranking_medicos AS (
-    SELECT 
+    SELECT
         *,
         RANK() OVER (
-            PARTITION BY centro
+            PARTITION BY id_centro
             ORDER BY cantidad_pacientes DESC
         ) AS posicion
     FROM paciente_por_medico
 )
-SELECT 
+SELECT
     barrio,
     centro,
     medico,
@@ -104,28 +107,31 @@ ORDER BY barrio, centro;
 -- la comparación con MAX conserva los empates.
 -- ------------------------------------------------------------
 
+
 WITH servicios_por_centro AS (
-    SELECT 
+    SELECT
+        b.id_barrio,
         b.nombre AS barrio,
         c.nombre AS centro,
         c.id_centro,
         COUNT(s.id_servicio) AS cantidad_servicios
     FROM centro c
     JOIN barrio b
-        ON c.id_barrio = b.id_barrio
+        ON b.id_barrio = c.id_barrio
     LEFT JOIN servicio s
-        ON c.id_centro = s.id_centro
-    GROUP BY 
-    b.nombre, 
-    c.nombre, 
-    c.id_centro
+        ON s.id_centro = c.id_centro
+    GROUP BY
+        b.id_barrio,
+        b.nombre,
+        c.nombre,
+        c.id_centro
 ),
 maximos_por_barrio AS (
     SELECT
-        barrio,
+        id_barrio,
         MAX(cantidad_servicios) AS max_servicios
     FROM servicios_por_centro
-    GROUP BY barrio
+    GROUP BY id_barrio
 )
 SELECT
     sc.barrio,
@@ -133,11 +139,12 @@ SELECT
     sc.cantidad_servicios
 FROM servicios_por_centro sc
 JOIN maximos_por_barrio mb
-    ON mb.barrio = sc.barrio
-    AND mb.max_servicios = sc.cantidad_servicios
+    ON mb.id_barrio = sc.id_barrio
+   AND mb.max_servicios = sc.cantidad_servicios
 ORDER BY
     sc.barrio,
     sc.centro;
+
 
 -- ------------------------------------------------------------
 -- CONSULTA E: Diez pacientes con más ingresos durante el último mes

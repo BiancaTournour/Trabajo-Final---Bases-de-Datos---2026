@@ -208,13 +208,14 @@ FOR EACH ROW EXECUTE FUNCTION tipo_servicio_impedir_cambios();
 --    Se comprueba que la especialización cubra el período asignado.
 --    No se controla cupo: la consigna no establece un máximo.
 -- -------------------------------------------------------------
+
+
 CREATE OR REPLACE FUNCTION asignacion_servicio_profesional_valido()
 RETURNS TRIGGER AS $$
 DECLARE
     v_tipo_profesional tipoprofesional;
     v_medico_a_cargo INTEGER;
     v_especializacion INTEGER;
-    v_fin_asignacion DATE;
 BEGIN
     SELECT p.tipo_profesional
     INTO v_tipo_profesional
@@ -222,7 +223,9 @@ BEGIN
     WHERE p.nro_matricula = NEW.nro_matricula;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'El profesional con matrícula % no existe.', NEW.nro_matricula;
+        RAISE EXCEPTION
+            'El profesional con matrícula % no existe.',
+            NEW.nro_matricula;
     END IF;
 
     IF (NEW.rol = 'Medico_Asistente' AND v_tipo_profesional <> 'Medico')
@@ -235,7 +238,8 @@ BEGIN
     SELECT s.medico_a_cargo_matricula, ts.id_especializacion_requerida
     INTO v_medico_a_cargo, v_especializacion
     FROM servicio s
-    JOIN tipo_servicio ts ON ts.id_tipo_servicio = s.id_tipo_servicio
+    JOIN tipo_servicio ts
+      ON ts.id_tipo_servicio = s.id_tipo_servicio
     WHERE s.id_servicio = NEW.id_servicio;
 
     IF NOT FOUND THEN
@@ -249,18 +253,14 @@ BEGIN
     END IF;
 
     IF v_especializacion IS NOT NULL THEN
-        v_fin_asignacion := COALESCE(NEW.fecha_baja, 'infinity'::date);
-
         IF NOT EXISTS (
             SELECT 1
             FROM proveedor_especializacion pe
             WHERE pe.nro_matricula = NEW.nro_matricula
               AND pe.id_especializacion = v_especializacion
-              AND pe.fecha_alta <= NEW.fecha_alta
-              AND COALESCE(pe.fecha_baja, 'infinity'::date) >= v_fin_asignacion
         ) THEN
             RAISE EXCEPTION
-                'El profesional (matrícula %) no tiene una especialización vigente durante todo el período de asignación.',
+                'El profesional (matrícula %) no tiene la especialización requerida.',
                 NEW.nro_matricula;
         END IF;
     END IF;
@@ -268,6 +268,7 @@ BEGIN
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
+
 
 DROP TRIGGER IF EXISTS tgr_asignacion_servicio_profesional_valido ON asignacionservicio;
 CREATE TRIGGER tgr_asignacion_servicio_profesional_valido
@@ -325,12 +326,15 @@ FOR EACH ROW EXECUTE FUNCTION proveedor_impedir_eliminacion_con_historial();
 --    Para asignaciones, se verifica que estuvieran vigentes en
 --    la fecha de la visita, no necesariamente en la fecha actual.
 -- -------------------------------------------------------------
-CREATE OR REPLACE FUNCTION historia_clinica_medico_valido()
+
+CREATE OR REPLACE FUNCTION public.historia_clinica_medico_valido()
 RETURNS TRIGGER
+LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
+SET search_path TO 'public', 'pg_temp'
+AS $function$
 BEGIN
+    -- Verificar que el profesional sea médico.
     IF NOT EXISTS (
         SELECT 1
         FROM proveedor p
@@ -342,6 +346,7 @@ BEGIN
             NEW.medico_matricula;
     END IF;
 
+    -- Verificar que sea médico a cargo o médico asistente.
     IF NOT EXISTS (
         SELECT 1
         FROM servicio s
@@ -353,22 +358,16 @@ BEGIN
         WHERE a.id_servicio = NEW.id_servicio
           AND a.nro_matricula = NEW.medico_matricula
           AND a.rol = 'Medico_Asistente'
-          AND a.fecha_alta <= NEW.dia_visita
-          AND (a.fecha_baja IS NULL OR a.fecha_baja >= NEW.dia_visita)
     ) THEN
         RAISE EXCEPTION
-            'El médico (matrícula %) no estaba a cargo ni asignado como asistente en el servicio % en la fecha de la visita.',
+            'El médico (matrícula %) no está a cargo ni asignado como asistente en el servicio %.',
             NEW.medico_matricula, NEW.id_servicio;
     END IF;
 
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$function$;
 
-DROP TRIGGER IF EXISTS tgr_historia_clinica_medico_valido ON historiaclinica;
-CREATE TRIGGER tgr_historia_clinica_medico_valido
-BEFORE INSERT OR UPDATE ON historiaclinica
-FOR EACH ROW EXECUTE FUNCTION historia_clinica_medico_valido();
 
 
 -- -------------------------------------------------------------

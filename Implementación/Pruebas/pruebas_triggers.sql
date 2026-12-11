@@ -24,11 +24,25 @@ DECLARE
 BEGIN
     RAISE NOTICE 'INICIO: pruebas de CHECK y triggers';
 
+    
     -- --------------------------------------------------------
     -- 1. CHECK de Internacion: fecha de egreso anterior al ingreso
-    -- Se utiliza un período anterior a las internaciones existentes
-    -- para que el trigger de superposición no interfiera.
+    -- Se crea un paciente sin internaciones y una historia clínica
+    -- nueva para aislar la validación del CHECK.
     -- --------------------------------------------------------
+
+    INSERT INTO paciente
+        (dni, nombre, apellido, domicilio, fecha_nacimiento, id_barrio)
+    VALUES
+        (39999999, 'Paciente', 'Prueba', 'Domicilio de prueba',
+         DATE '1990-01-01', 1);
+
+    INSERT INTO historiaclinica
+        (id_historia_clinica, dia_visita, diagnostico, tratamiento,
+         paciente_dni, id_servicio, medico_matricula)
+    VALUES
+        (900000, CURRENT_DATE, 'Diagnóstico de prueba',
+         'Tratamiento de prueba', 39999999, 1, 1001);
 
     v_rechazado := FALSE;
 
@@ -36,17 +50,20 @@ BEGIN
         INSERT INTO internacion
             (id_internacion, fecha_ingreso, fecha_egreso, id_historia_clinica)
         VALUES
-            (900001, CURRENT_DATE - 100, CURRENT_DATE - 101, 1);
+            (900001, CURRENT_DATE - 10, CURRENT_DATE - 11, 900000);
     EXCEPTION
         WHEN check_violation THEN
             v_rechazado := TRUE;
     END;
 
     IF NOT v_rechazado THEN
-        RAISE EXCEPTION 'FALLO prueba 1: se aceptó una fecha de egreso anterior al ingreso.';
+        RAISE EXCEPTION
+            'FALLO prueba 1: se aceptó una fecha de egreso anterior al ingreso.';
     END IF;
 
-    RAISE NOTICE 'OK 1: CHECK de fechas de Internacion rechazó el registro inválido.';
+    RAISE NOTICE
+        'OK 1: CHECK de fechas de Internacion rechazó el registro inválido.';
+
 
 
     -- --------------------------------------------------------
@@ -362,6 +379,112 @@ VALUES (
     END IF;
 
     RAISE NOTICE 'OK 13: se rechazó una historia clínica con profesional no médico.';
+
+
+    -- --------------------------------------------------------
+    -- 13A. HistoriaClinica: médico asistente con asignación vigente
+    -- Se asigna al médico 1002 al servicio 1 durante un período
+    -- pasado. Se prueba una visita dentro de ese período.
+    -- --------------------------------------------------------
+
+    INSERT INTO asignacionservicio
+        (id_servicio, nro_matricula, rol, fecha_alta, fecha_baja)
+    VALUES
+        (1, 1002, 'Medico_Asistente',
+         CURRENT_DATE - 10, CURRENT_DATE - 5);
+
+    INSERT INTO historiaclinica
+        (id_historia_clinica, dia_visita, diagnostico, tratamiento,
+         paciente_dni, id_servicio, medico_matricula)
+    VALUES
+        (900004, CURRENT_DATE - 7, 'Consulta de prueba',
+         'Tratamiento de prueba', 30000001, 1, 1002);
+
+    RAISE NOTICE
+        'OK 13A: se permitió una visita durante la vigencia de la asignación.';
+
+
+    -- --------------------------------------------------------
+    -- 13B. HistoriaClinica: visita anterior a fecha_alta
+    -- El médico todavía no estaba asignado al servicio.
+    -- --------------------------------------------------------
+
+    v_rechazado := FALSE;
+    v_mensaje := NULL;
+
+    BEGIN
+        INSERT INTO historiaclinica
+            (id_historia_clinica, dia_visita, diagnostico, tratamiento,
+             paciente_dni, id_servicio, medico_matricula)
+        VALUES
+            (900005, CURRENT_DATE - 11, 'Consulta de prueba',
+             'Tratamiento de prueba', 30000002, 1, 1002);
+    EXCEPTION
+        WHEN OTHERS THEN
+            GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
+            v_rechazado :=
+                POSITION('no está a cargo ni tiene una asignación vigente'
+                         IN LOWER(v_mensaje)) > 0;
+    END;
+
+    IF NOT v_rechazado THEN
+        RAISE EXCEPTION
+            'FALLO prueba 13B: se permitió una visita anterior a la fecha de alta. Mensaje: %',
+            v_mensaje;
+    END IF;
+
+    RAISE NOTICE
+        'OK 13B: se rechazó una visita anterior a la fecha de alta.';
+
+
+    -- --------------------------------------------------------
+    -- 13C. HistoriaClinica: visita posterior a fecha_baja
+    -- El médico ya no estaba asignado al servicio.
+    -- --------------------------------------------------------
+
+    v_rechazado := FALSE;
+    v_mensaje := NULL;
+
+    BEGIN
+        INSERT INTO historiaclinica
+            (id_historia_clinica, dia_visita, diagnostico, tratamiento,
+             paciente_dni, id_servicio, medico_matricula)
+        VALUES
+            (900006, CURRENT_DATE - 4, 'Consulta de prueba',
+             'Tratamiento de prueba', 30000003, 1, 1002);
+    EXCEPTION
+        WHEN OTHERS THEN
+            GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
+            v_rechazado :=
+                POSITION('no está a cargo ni tiene una asignación vigente'
+                         IN LOWER(v_mensaje)) > 0;
+    END;
+
+    IF NOT v_rechazado THEN
+        RAISE EXCEPTION
+            'FALLO prueba 13C: se permitió una visita posterior a la fecha de baja. Mensaje: %',
+            v_mensaje;
+    END IF;
+
+    RAISE NOTICE
+        'OK 13C: se rechazó una visita posterior a la fecha de baja.';
+
+
+    -- --------------------------------------------------------
+    -- 13D. HistoriaClinica: visita en la fecha exacta de baja
+    -- La fecha de baja se considera parte del período de vigencia.
+    -- --------------------------------------------------------
+
+    INSERT INTO historiaclinica
+        (id_historia_clinica, dia_visita, diagnostico, tratamiento,
+         paciente_dni, id_servicio, medico_matricula)
+    VALUES
+        (900007, CURRENT_DATE - 5, 'Consulta de prueba',
+         'Tratamiento de prueba', 30000004, 1, 1002);
+
+    RAISE NOTICE
+        'OK 13D: se permitió una visita en la fecha exacta de baja.';
+
 
 
     -- --------------------------------------------------------

@@ -327,6 +327,7 @@ FOR EACH ROW EXECUTE FUNCTION proveedor_impedir_eliminacion_con_historial();
 --    la fecha de la visita, no necesariamente en la fecha actual.
 -- -------------------------------------------------------------
 
+
 CREATE OR REPLACE FUNCTION public.historia_clinica_medico_valido()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -346,7 +347,8 @@ BEGIN
             NEW.medico_matricula;
     END IF;
 
-    -- Verificar que sea médico a cargo o médico asistente.
+    -- Verificar que sea médico a cargo o médico asistente
+    -- con una asignación vigente en la fecha de la visita.
     IF NOT EXISTS (
         SELECT 1
         FROM servicio s
@@ -358,15 +360,21 @@ BEGIN
         WHERE a.id_servicio = NEW.id_servicio
           AND a.nro_matricula = NEW.medico_matricula
           AND a.rol = 'Medico_Asistente'
+          AND a.fecha_alta <= NEW.dia_visita
+          AND (
+              a.fecha_baja IS NULL
+              OR a.fecha_baja >= NEW.dia_visita
+          )
     ) THEN
         RAISE EXCEPTION
-            'El médico (matrícula %) no está a cargo ni asignado como asistente en el servicio %.',
-            NEW.medico_matricula, NEW.id_servicio;
+            'El médico (matrícula %) no está a cargo ni tiene una asignación vigente como asistente en el servicio % para la fecha de visita %.',
+            NEW.medico_matricula, NEW.id_servicio, NEW.dia_visita;
     END IF;
 
     RETURN NEW;
 END;
 $function$;
+
 
 
 

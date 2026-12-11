@@ -10,6 +10,8 @@ CREATE OR REPLACE FUNCTION fn_centros_abiertos_por_servicio(
 )
 RETURNS TABLE (centro VARCHAR(50))
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_dia_actual dias;

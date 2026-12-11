@@ -152,11 +152,13 @@ PRIMARY KEY (id_especializacion)
 
 ```text
 VAR BASE RELATION Proveedor_Especializacion (
-nro_matricula Int,
-id_especializacion Int,
-PRIMARY KEY (nro_matricula, id_especializacion),
-FOREIGN KEY (nro_matricula) REFERENCES Proveedor,
-FOREIGN KEY (id_especializacion) REFERENCES Especializacion
+    nro_matricula Int,
+    id_especializacion Int,
+    fecha_alta Date,
+    fecha_baja Date,
+    PRIMARY KEY (nro_matricula, id_especializacion, fecha_alta),
+    FOREIGN KEY (nro_matricula) REFERENCES Proveedor,
+    FOREIGN KEY (id_especializacion) REFERENCES Especializacion
 )
 ```
 
@@ -188,12 +190,14 @@ FOREIGN KEY (medico_a_cargo_matricula) REFERENCES Proveedor
 
 ```text
 VAR BASE RELATION AsignacionServicio (
-id_servicio Int,
-nro_matricula Int,
-rol RolAsignacion,
-PRIMARY KEY (id_servicio, nro_matricula),
-FOREIGN KEY (id_servicio) REFERENCES Servicio,
-FOREIGN KEY (nro_matricula) REFERENCES Proveedor
+    id_servicio Int,
+    nro_matricula Int,
+    rol RolAsignacion,
+    fecha_alta Date,
+    fecha_baja Date,
+    PRIMARY KEY (id_servicio, nro_matricula, fecha_alta),
+    FOREIGN KEY (id_servicio) REFERENCES Servicio,
+    FOREIGN KEY (nro_matricula) REFERENCES Proveedor
 )
 ```
 
@@ -215,12 +219,12 @@ FOREIGN KEY (medico_matricula) REFERENCES Proveedor
 
 ```text
 VAR BASE RELATION Internacion (
-id_internacion Int,
-fecha_ingreso Date,
-fecha_egreso Date,
-id_historia_clinica Int,
-PRIMARY KEY (id_internacion),
-FOREIGN KEY (id_historia_clinica) REFERENCES HistoriaClinica
+    id_internacion Int,
+    fecha_ingreso Date,
+    fecha_egreso Date,
+    id_historia_clinica Int UNIQUE,
+    PRIMARY KEY (id_internacion),
+    FOREIGN KEY (id_historia_clinica) REFERENCES HistoriaClinica
 )
 ```
 
@@ -232,9 +236,11 @@ FOREIGN KEY (id_historia_clinica) REFERENCES HistoriaClinica
 
 **Verificación en el Modelo:**
 
-- **Atributos multivaluados eliminados:** Las especializaciones de los profesionales no están como listas dentro de Proveedor, sino que se extrajeron a la relación intermedia Proveedor_Especializacion.
-- **Valores atómicos:** Todos los campos (nombre, domicilio, fechas, teléfonos) representan valores únicos indivisibles.
-- **Claves primarias:** Cada una de las 17 relaciones posee una PK única o compuesta claramente identificada.
+- **Atributos multivaluados eliminados:** Las especializaciones de los profesionales no se almacenan como listas dentro de Proveedor, sino que se representan mediante la relación intermedia Proveedor_Especializacion.
+- **Valores atómicos:** Los atributos de las relaciones almacenan valores individuales. Por ejemplo, los nombres, apellidos, fechas, teléfonos y domicilios se representan mediante campos independientes.
+- **Claves primarias:** Cada una de las 17 relaciones posee una clave primaria simple o compuesta, claramente identificada.
+
+Por lo tanto, todas las relaciones cumplen con la Primera Forma Normal.
 
 ### 2. Verificación de Segunda Forma Normal (2FN)
 
@@ -242,13 +248,15 @@ FOREIGN KEY (id_historia_clinica) REFERENCES HistoriaClinica
 
 **Verificación en el Modelo:**
 
-- **Tablas con Clave Primaria Simple:** Para Provincia, Departamento, Ciudad, Barrio, Obra_Social, Paciente, Centro, Proveedor, Especializacion, Tipo_Servicio, Servicio, HistoriaClinica e Internacion, al tener una clave de un solo atributo, la 2FN se cumple trivialmente.
+- **Tablas con Clave Primaria Simple:** Las relaciones Provincia, Departamento, Ciudad, Barrio, Obra_Social, Paciente, Centro, HorarioCentro, Proveedor, Especializacion, Tipo_Servicio, Servicio, HorarioServicio, HistoriaClinica e Internacion poseen claves primarias de un solo atributo. Por lo tanto, cumplen trivialmente con la 2FN, ya que no pueden presentar dependencias parciales respecto de una clave compuesta.
 
 - **Tablas con Clave Primaria Compuesta:**
 
-  - **Proveedor_Especializacion (nro_matricula, id_especializacion):** Todos sus componentes forman la clave primaria compuesta, por lo que no existen atributos no clave que puedan incurrir en dependencias parciales.
+- Proveedor_Especializacion (nro_matricula, id_especializacion, fecha_alta): La clave primaria está formada por los tres atributos. El atributo no clave fecha_baja depende de la combinación completa, ya que identifica el período de vigencia de una especialización para un profesional determinado.
 
-  - **AsignacionServicio (id_servicio, nro_matricula):** El atributo no clave rol depende funcionalmente de la combinación completa de (id_servicio, nro_matricula), ya que un mismo proveedor puede desempeñar roles diferentes en distintos servicios.
+- AsignacionServicio (id_servicio, nro_matricula, fecha_alta): La clave primaria también está formada por tres atributos. Los atributos no clave rol y fecha_baja dependen de la combinación completa, porque identifican el rol desempeñado por un profesional en un servicio durante un período de asignación determinado.
+
+En ambas relaciones, los atributos no clave dependen de la totalidad de la clave primaria y no de una parte de ella. Por lo tanto, cumplen con la Segunda Forma Normal.
 
 ### 3. Verificación de Tercera Forma Normal (3FN)
 
@@ -256,10 +264,12 @@ FOREIGN KEY (id_historia_clinica) REFERENCES HistoriaClinica
 
 **Verificación en el Modelo:**
 
-- **Sin atributos derivados:** Se omitió la edad en Paciente y Proveedor (calculada dinámicamente mediante fecha_nacimiento), evitando dependencias transitivas.
+- **Sin atributos derivados:** Se omitió el atributo edad en Paciente y Proveedor, dado que puede calcularse dinámicamente a partir de fecha_nacimiento. De esta manera, se evita almacenar información derivada que podría quedar desactualizada.
 
-- **Separación de Catálogo e Instancia:** Se mantuvo la separación de Tipo_Servicio (definición general) y Servicio (instancia en un centro de salud), evitando que los datos descriptivos del tipo de prestación dependan transitivamente del centro.
+- **Separación de Catálogo e Instancia:** Se mantuvo la separación entre Tipo_Servicio y Servicio. La primera relación almacena la definición general del tipo de prestación, mientras que la segunda representa su implementación en un centro de salud. Así, los datos descriptivos del tipo de servicio no se duplican en cada instancia.
 
-- **Jerarquía Geográfica Descompuesta:** Paciente y Centro solo almacenan la referencia directa a id_barrio. Los datos de la ciudad, departamento y provincia se obtienen navegando por sus relaciones correspondientes, evitando redundancia y dependencias transitivas como dni -> barrio -> ciudad.
+- **Jerarquía Geográfica Descompuesta:** Las relaciones Paciente y Centro almacenan únicamente la referencia a id_barrio. Los datos de ciudad, departamento y provincia se obtienen mediante las relaciones correspondientes (Barrio, Ciudad, Departamento y Provincia). Esto evita almacenar repetidamente información geográfica y previene dependencias transitivas dentro de las relaciones.
 
-- **Atención e Internación:** En HistoriaClinica, diagnostico, tratamiento y dia_visita dependen únicamente de id_historia_clinica. Igualmente, las fechas de ingreso y egreso en Internacion dependen de id_internacion.
+- **Separación de Atención e Internación:** La relación HistoriaClinica almacena los datos correspondientes a cada atención, como dia_visita, diagnostico y tratamiento, que dependen de id_historia_clinica. Por otro lado, Internacion almacena las fechas de ingreso y egreso asociadas a una internación, identificada mediante id_internacion. Además, id_historia_clinica posee una restricción UNIQUE, garantizando que una historia clínica no pueda estar asociada a más de una internación.
+
+De esta manera, se evita mezclar información correspondiente a distintos conceptos y se mantiene la dependencia de los atributos respecto de las claves primarias de sus respectivas relaciones.

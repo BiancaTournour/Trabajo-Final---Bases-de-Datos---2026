@@ -4,10 +4,10 @@
 -- Consulta A: Cantidad de pacientes con un diagnóstico determinado,
 -- agrupados por ciudad.
 -- La función recibe el diagnóstico como parámetro.
--- Cambiar 'Migraña' por el diagnóstico que se quiera consultar.
+-- Cambiar 'Ansiedad' por el diagnóstico que se quiera consultar.
 -- ------------------------------------------------------------
 SELECT *
-FROM fn_cantidad_pacientes_por_diagnostico('Migraña');
+FROM fn_cantidad_pacientes_por_diagnostico('Ansiedad');
 
 
 -- ------------------------------------------------------------

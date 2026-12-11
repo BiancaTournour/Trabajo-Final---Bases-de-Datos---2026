@@ -1,160 +1,187 @@
 ``` mermaid
+
 classDiagram
     direction TB
 
     class tipoprofesional {
         <<enumeration>>
-        medico
-        enfermero
+        Medico
+        Enfermero
     }
 
-    class Dias {
+    class dias {
         <<enumeration>>
-        LUNES
-        MARTES
-        MIERCOLES
-        JUEVES
-        VIERNES
-        SABADO
-        DOMINGO
+        Lunes
+        Martes
+        Miercoles
+        Jueves
+        Viernes
+        Sabado
+        Domingo
     }
 
-    class RolAsignacion {
+    class rolasignacion {
         <<enumeration>>
-        MEDICO_ASISTENTE
-        ENFERMERO_ASISTENTE
+        Medico_Asistente
+        Enfermero_Asistente
+    }
+
+    class Provincia {
+        +id_provincia: INTEGER PK
+        +nombre: VARCHAR
+    }
+
+    class Departamento {
+        +id_departamento: INTEGER PK
+        +nombre: VARCHAR
+        +id_provincia: INTEGER FK
+    }
+
+    class Ciudad {
+        +id_ciudad: INTEGER PK
+        +nombre: VARCHAR
+        +codigo_postal: INTEGER
+        +id_departamento: INTEGER FK
+    }
+
+    class Barrio {
+        +id_barrio: INTEGER PK
+        +nombre: VARCHAR
+        +id_ciudad: INTEGER FK
+    }
+
+    class Obra_Social {
+        +id_obra_social: INTEGER PK
+        +nombre: VARCHAR
+    }
+
+    class Paciente {
+        +dni: INTEGER PK
+        +nombre: VARCHAR
+        +apellido: VARCHAR
+        +domicilio: VARCHAR
+        +fecha_nacimiento: DATE
+        +id_barrio: INTEGER FK
+        +id_obra_social: INTEGER FK
+        +nro_afiliado: INTEGER
     }
 
     class Centro {
-        +ID: Int PK
+        +id_centro: INTEGER PK
         +nombre: VARCHAR
-        +dirección: VARCHAR
-        +fecha_inauguracion: Date
+        +direccion: VARCHAR
+        +fecha_inauguracion: DATE
+        +id_barrio: INTEGER FK
+    }
+
+    class HorarioCentro {
+        +id_horario_centro: INTEGER PK
+        +dia: dias
+        +horario_apertura: TIME
+        +horario_cierre: TIME
+        +id_centro: INTEGER FK
     }
 
     class Proveedor {
-        +nro_matricula: Int PK
+        +nro_matricula: INTEGER PK
         +tipo_profesional: tipoprofesional
         +nombre: VARCHAR
         +apellido: VARCHAR
         +telefono: VARCHAR
         +email: VARCHAR
-        +fechaNac: Date
-    }
-
-    class Servicio {
-        +ID: Int PK
-    }
-
-    class Tipo_Servicio {
-        +id: Int PK
-        +nombre: VARCHAR
-        +cant_Medicos_Asist: Int
-        +cant_Enferm_Asist: Int
-        +es_internacion: Boolean
-    }
-
-    class Internacion {
-        +ID: Int PK
-        +FechaIngreso: Date
-        +FechaEgreso: Date
-    }
-
-    class Paciente {
-        +DNI: Int PK
-        +nombre: VARCHAR
-        +apellido: VARCHAR
-        +domicilio: VARCHAR
-        +fechaNac: Date
-        +nro_afiliado: Int
-    }
-
-    class HistoriaClinica {
-        +ID: Int PK
-        +dia_visita: Date
-        +diagnostico: Text
-        +tratamiento: Text
-    }
-
-    class Obra_Social {
-        +ID: Int PK
-        +nombre: VARCHAR
-    }
-
-    class Provincia {
-        +ID: Int PK
-        +nombre: VARCHAR
-    }
-
-    class Departamento {
-        +ID: Int PK
-        +nombre: VARCHAR
-    }
-
-    class Ciudad {
-        +ID: Int PK
-        +codigo_postal: Int
-        +nombre: VARCHAR
-    }
-
-    class Barrio {
-        +ID: Int PK
-        +nombre: VARCHAR
-    }
-
-    class HorarioCentro {
-        +ID: Int PK
-        +dia: Dias
-        +horario_apertura: Time
-        +horario_cierre: Time
-    }
-
-    class HorarioServicio {
-        +ID: Int PK
-        +dia: Dias
-        +horario_apertura: Time
-        +horario_cierre: Time
-    }
-
-    class AsignacionServicio {
-        +ID: Int PK
-        +rol: RolAsignacion
+        +fecha_nacimiento: DATE
     }
 
     class Especializacion {
-        +ID: Int PK
+        +id_especializacion: INTEGER PK
         +nombre: VARCHAR
     }
 
     class Proveedor_Especializacion {
-        +ID: Int PK
+        +nro_matricula: INTEGER PK, FK
+        +id_especializacion: INTEGER PK, FK
+        +fecha_alta: DATE PK
+        +fecha_baja: DATE
     }
 
-    Provincia "1" -- "*" Departamento
-    Departamento "1" -- "*" Ciudad
-    Ciudad "1" -- "*" Barrio
+    class Tipo_Servicio {
+        +id_tipo_servicio: INTEGER PK
+        +nombre: VARCHAR
+        +cant_medicos_asist: INTEGER
+        +cant_enferm_asist: INTEGER
+        +id_especializacion_requerida: INTEGER FK
+        +es_internacion: BOOLEAN
+    }
 
-    Especializacion "1" -- "0..*" Tipo_Servicio
-    Obra_Social "0..1" -- "*" Paciente
+    class Servicio {
+        +id_servicio: INTEGER PK
+        +id_centro: INTEGER FK
+        +id_tipo_servicio: INTEGER FK
+        +medico_a_cargo_matricula: INTEGER FK
+    }
 
-    Barrio "1" -- "*" Centro
+    class HorarioServicio {
+        +id_horario_servicio: INTEGER PK
+        +dia: dias
+        +horario_apertura: TIME
+        +horario_cierre: TIME
+        +id_servicio: INTEGER FK
+    }
+
+    class AsignacionServicio {
+        +id_servicio: INTEGER PK, FK
+        +nro_matricula: INTEGER PK, FK
+        +rol: rolasignacion
+        +fecha_alta: DATE PK
+        +fecha_baja: DATE
+    }
+
+    class HistoriaClinica {
+        +id_historia_clinica: INTEGER PK
+        +dia_visita: DATE
+        +diagnostico: TEXT
+        +tratamiento: TEXT
+        +paciente_dni: INTEGER FK
+        +id_servicio: INTEGER FK
+        +medico_matricula: INTEGER FK
+    }
+
+    class Internacion {
+        +id_internacion: INTEGER PK
+        +fecha_ingreso: DATE
+        +fecha_egreso: DATE
+        +id_historia_clinica: INTEGER UNIQUE, FK
+    }
+
+    Provincia "1" -- "0..*" Departamento
+    Departamento "1" -- "0..*" Ciudad
+    Ciudad "1" -- "0..*" Barrio
+
+    Barrio "1" -- "0..*" Centro
     Barrio "1" -- "0..*" Paciente
 
-    Centro "1" -- "*" HorarioCentro
-    Tipo_Servicio "1" -- "*" Servicio
+    Obra_Social "0..1" -- "0..*" Paciente
 
-    Proveedor "1" -- "0..*" Servicio : A cargo de
+    Centro "1" -- "0..*" HorarioCentro
+    Centro "1" -- "0..*" Servicio
+
+    Especializacion "0..1" -- "0..*" Tipo_Servicio : requerida
+    Tipo_Servicio "1" -- "0..*" Servicio
+
+    Proveedor "1" -- "0..*" Servicio : medico a cargo
+
+    Servicio "1" -- "0..*" HorarioServicio
+
     Proveedor "1" -- "0..*" Proveedor_Especializacion
-    Especializacion "1" -- "*" Proveedor_Especializacion
+    Especializacion "1" -- "0..*" Proveedor_Especializacion
 
-    Servicio "1" -- "*" HorarioServicio
-    Centro "1" -- "*" Servicio
+    Servicio "1" -- "0..*" AsignacionServicio
+    Proveedor "1" -- "0..*" AsignacionServicio
 
-    Paciente "1" -- "*" HistoriaClinica
+    Paciente "1" -- "0..*" HistoriaClinica
+    Servicio "1" -- "0..*" HistoriaClinica
+    Proveedor "1" -- "0..*" HistoriaClinica : medico
+
     HistoriaClinica "1" -- "0..1" Internacion
-    Servicio "1" -- "*" HistoriaClinica
-    Proveedor "1" -- "*" HistoriaClinica
 
-    Servicio "1" -- "*" AsignacionServicio
-    Proveedor "1" -- "*" AsignacionServicio
 ```

@@ -28,7 +28,7 @@
 -- ------------------------------------------------------------
 
 SELECT *
-FROM fn_cantidad_pacientes_por_diagnostico('Migraña');
+FROM fn_cantidad_pacientes_por_diagnostico('Ansiedad');
 
 
 -- ------------------------------------------------------------

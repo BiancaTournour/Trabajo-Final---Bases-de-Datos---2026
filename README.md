@@ -176,7 +176,7 @@ Una vez ejecutados los scripts anteriores, se puede ejecutar `06_consultas.sql` 
 
 Algunas consultas utilizan valores de ejemplo que pueden modificarse para probar otros escenarios. En particular:
 
-- La consulta A filtra por el diagnóstico `Migraña`.
+- La consulta A filtra por el diagnóstico `Ansiedad`.
 - La consulta B invoca `fn_centros_abiertos_por_servicio` con el identificador de un tipo de servicio. El resultado depende del día, la hora y la zona horaria configurada en la sesión. Para que se utilice el horario local esperado, la zona horaria de PostgreSQL debe estar configurada correctamente.
 - Las consultas C y D utilizan las funciones que calculan los máximos por centro y barrio, conservando los empates.
 - La consulta E obtiene los diez pacientes con más internaciones durante el último mes.

@@ -42,6 +42,7 @@ BEGIN
         WHEN insufficient_privilege THEN
             v_ok := (p_esperado = 'DENEGADO');
             v_detalle := SQLERRM;
+
         WHEN OTHERS THEN
             v_ok := FALSE;
             v_detalle := 'Error distinto al esperado: ' || SQLERRM;
@@ -248,16 +249,21 @@ BEGIN
     -- DCL del administrador al final: así no altera las pruebas
     -- anteriores que verifican que el auditor no accede a tablas.
     PERFORM pg_temp.probar('usr_admin_db', 'GRANT SELECT a rol_auditor',
-        $q$DO $x$
+    $q$
+        DO $bloque$
         BEGIN
             EXECUTE 'GRANT SELECT ON paciente TO rol_auditor';
-            IF NOT has_table_privilege('rol_auditor', 'paciente', 'SELECT') THEN
+
+            IF NOT has_table_privilege(
+                'rol_auditor', 'paciente', 'SELECT'
+            ) THEN
                 RAISE EXCEPTION 'El GRANT no tuvo efecto'
                     USING ERRCODE = '42501';
             END IF;
-        END
-        $x$$q$,
-        'PERMITIDO', 'rol_admin');
+        END;
+        $bloque$;
+    $q$,
+    'PERMITIDO', 'rol_admin');
 END $$;
 
 SELECT nro, usuario, prueba, esperado, resultado, detalle

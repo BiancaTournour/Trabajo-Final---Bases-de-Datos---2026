@@ -270,7 +270,7 @@ VALUES (
     EXCEPTION
         WHEN OTHERS THEN
             GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
-            v_rechazado := POSITION('debe ser un médico' IN LOWER(v_mensaje)) > 0;
+            v_rechazado := POSITION('debe ser un' IN LOWER(v_mensaje)) > 0;
     END;
 
     IF NOT v_rechazado THEN
@@ -371,7 +371,7 @@ VALUES (
     EXCEPTION
         WHEN OTHERS THEN
             GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
-            v_rechazado := POSITION('debe ser un médico' IN LOWER(v_mensaje)) > 0;
+            v_rechazado := POSITION('debe ser un' IN LOWER(v_mensaje)) > 0;
     END;
 
     IF NOT v_rechazado THEN
@@ -423,8 +423,10 @@ VALUES (
         WHEN OTHERS THEN
             GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
             v_rechazado :=
-                POSITION('no está a cargo ni tiene una asignación vigente'
-                         IN LOWER(v_mensaje)) > 0;
+                v_mensaje IS NOT NULL
+                AND POSITION('1002' IN v_mensaje) > 0
+                AND POSITION('servicio 1' IN v_mensaje) > 0
+                AND POSITION('vigente' IN LOWER(v_mensaje)) > 0;
     END;
 
     IF NOT v_rechazado THEN
@@ -456,8 +458,10 @@ VALUES (
         WHEN OTHERS THEN
             GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
             v_rechazado :=
-                POSITION('no está a cargo ni tiene una asignación vigente'
-                         IN LOWER(v_mensaje)) > 0;
+                v_mensaje IS NOT NULL
+                AND POSITION('1002' IN v_mensaje) > 0
+                AND POSITION('servicio 1' IN v_mensaje) > 0
+                AND POSITION('vigente' IN LOWER(v_mensaje)) > 0;
     END;
 
     IF NOT v_rechazado THEN
@@ -504,7 +508,11 @@ VALUES (
     EXCEPTION
         WHEN OTHERS THEN
             GET STACKED DIAGNOSTICS v_mensaje = MESSAGE_TEXT;
-            v_rechazado := POSITION('no corresponde a un servicio de internación' IN LOWER(v_mensaje)) > 0;
+            v_rechazado :=
+                v_mensaje IS NOT NULL
+                AND POSITION('31' IN v_mensaje) > 0
+                AND POSITION('servicio' IN LOWER(v_mensaje)) > 0
+                AND POSITION('internaci' IN LOWER(v_mensaje)) > 0;
     END;
 
     IF NOT v_rechazado THEN

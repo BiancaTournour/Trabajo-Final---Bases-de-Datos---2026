@@ -375,7 +375,13 @@ BEGIN
 END;
 $function$;
 
+DROP TRIGGER IF EXISTS tgr_historia_clinica_medico_valido
+ON historiaclinica;
 
+CREATE TRIGGER tgr_historia_clinica_medico_valido
+BEFORE INSERT OR UPDATE ON historiaclinica
+FOR EACH ROW
+EXECUTE FUNCTION historia_clinica_medico_valido();
 
 
 -- -------------------------------------------------------------

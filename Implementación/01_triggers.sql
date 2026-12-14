@@ -13,20 +13,24 @@ BEGIN
     -- Serializa las validaciones concurrentes del mismo centro.
     PERFORM pg_advisory_xact_lock(hashtext('horariocentro'), NEW.id_centro);
 
+    -- obtenemos los minutos desde el inicio de la semana del horario nuevo
     v_inicio_nuevo :=
         (array_position(enum_range(NULL::dias), NEW.dia) - 1) * 1440
         + EXTRACT(EPOCH FROM NEW.horario_apertura)::INTEGER / 60;
 
     -- La duración se calcula módulo 24 horas: si el cierre es menor
     -- que la apertura, el intervalo continúa al día siguiente.
-    v_fin_nuevo := v_inicio_nuevo + MOD(
+   -- estamos obteniendo los minutos desde el inicio de la semana al nuevo horario de cierre
+    v_fin_nuevo := v_inicio_nuevo + MOD( -- usamos MOD para que si el horario de cierre es menor al de apertura, se sume 1440 minutos (24 horas) y así obtener el horario correcto
+        -- a los minutos del horario de apertura le sumamos la diferencia entre el horario de cierre y el de apertura
         (EXTRACT(EPOCH FROM NEW.horario_cierre)::INTEGER / 60)
         - (EXTRACT(EPOCH FROM NEW.horario_apertura)::INTEGER / 60)
-        + 1440,
+        + 1440, -- sumamos 1440 para que el resultado sea positivo y luego aplicamos MOD para obtener el valor correcto
         1440
     );
 
     IF EXISTS (
+        -- calculamos los intervalos de horarios existentes para el mismo centro, excluyendo el horario que se está insertando o actualizando
         WITH horarios_existentes AS (
             SELECT
                 (array_position(enum_range(NULL::dias), h.dia) - 1) * 1440
@@ -43,6 +47,7 @@ BEGIN
             WHERE h.id_centro = NEW.id_centro
               AND h.id_horario_centro IS DISTINCT FROM NEW.id_horario_centro
         )
+        -- verificamos si el nuevo horario se superpone con alguno de los horarios existentes, considerando desplazamientos de una semana completa hacia adelante o hacia atrás
         SELECT 1
         FROM horarios_existentes e
         CROSS JOIN generate_series(-10080, 10080, 10080) AS desplazamiento
@@ -132,6 +137,7 @@ RETURNS TRIGGER AS $$
 DECLARE
     v_especializacion INTEGER;
 BEGIN
+    -- verifica que el profesional a cargo sea un medico
     IF NOT EXISTS (
         SELECT 1
         FROM proveedor p
@@ -143,11 +149,14 @@ BEGIN
             NEW.medico_a_cargo_matricula;
     END IF;
 
+    -- obtiene la especializacion requerida segun el tipo de servicio
     SELECT ts.id_especializacion_requerida
     INTO v_especializacion
     FROM tipo_servicio ts
     WHERE ts.id_tipo_servicio = NEW.id_tipo_servicio;
 
+    -- si la especializacion requerida no es NULL, verifica que el medico a cargo tenga vigente esa especializacion
+    -- puede no requerir especializacion, entonces solo se valida que sea medico
     IF v_especializacion IS NOT NULL AND NOT EXISTS (
         SELECT 1
         FROM proveedor_especializacion pe
@@ -205,7 +214,6 @@ FOR EACH ROW EXECUTE FUNCTION tipo_servicio_impedir_cambios();
 
 -- -------------------------------------------------------------
 -- 5. ASIGNACIONES: validar tipo de profesional, rol y especialidad.
---    Se comprueba que la especialización cubra el período asignado.
 --    No se controla cupo: la consigna no establece un máximo.
 -- -------------------------------------------------------------
 
@@ -213,21 +221,26 @@ FOR EACH ROW EXECUTE FUNCTION tipo_servicio_impedir_cambios();
 CREATE OR REPLACE FUNCTION asignacion_servicio_profesional_valido()
 RETURNS TRIGGER AS $$
 DECLARE
+    -- variables de: tipo de profesional (medico o enfermero), medico a cargo del servicio y especializacion del servicio
     v_tipo_profesional tipoprofesional;
     v_medico_a_cargo INTEGER;
     v_especializacion INTEGER;
+
+-- busca el tipo de profesional (medico o enfermero) del proveedor que se está asignando
 BEGIN
     SELECT p.tipo_profesional
-    INTO v_tipo_profesional
+    INTO v_tipo_profesional -- guarda el tipo en la variable
     FROM proveedor p
     WHERE p.nro_matricula = NEW.nro_matricula;
 
+    -- si no encuentra el proveedor, lanza una excepcion
     IF NOT FOUND THEN
         RAISE EXCEPTION
             'El profesional con matrícula % no existe.',
             NEW.nro_matricula;
     END IF;
 
+    -- comprueba que el rol asignado corresponda al tipo de profesional
     IF (NEW.rol = 'Medico_Asistente' AND v_tipo_profesional <> 'Medico')
        OR (NEW.rol = 'Enfermero_Asistente' AND v_tipo_profesional <> 'Enfermero') THEN
         RAISE EXCEPTION
@@ -235,23 +248,27 @@ BEGIN
             NEW.rol, v_tipo_profesional, NEW.nro_matricula;
     END IF;
 
+    -- obtiene el médico a cargo y la especialización requerida del servicio
+    -- luego los guarda en ls variables correspondientes
     SELECT s.medico_a_cargo_matricula, ts.id_especializacion_requerida
     INTO v_medico_a_cargo, v_especializacion
     FROM servicio s
     JOIN tipo_servicio ts
       ON ts.id_tipo_servicio = s.id_tipo_servicio
     WHERE s.id_servicio = NEW.id_servicio;
-
+    -- si no encuentra el servicio, lanza una excepcion
     IF NOT FOUND THEN
         RAISE EXCEPTION 'El servicio % no existe.', NEW.id_servicio;
     END IF;
 
+    -- evita reasginar al mismo profesional que ya estaba a cargo del servicio
     IF v_medico_a_cargo = NEW.nro_matricula THEN
         RAISE EXCEPTION
             'El profesional (matrícula %) ya es el médico a cargo del servicio %.',
             NEW.nro_matricula, NEW.id_servicio;
     END IF;
 
+    -- si hay especializacion requerida, verifica que el profesional asignado la tenga
     IF v_especializacion IS NOT NULL THEN
         IF NOT EXISTS (
             SELECT 1
@@ -331,8 +348,12 @@ FOR EACH ROW EXECUTE FUNCTION proveedor_impedir_eliminacion_con_historial();
 CREATE OR REPLACE FUNCTION public.historia_clinica_medico_valido()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO 'public', 'pg_temp'
+-- permite que el trigger se ejecute con los privilegios del propietario de la función, no del usuario que realiza la operación
+SECURITY DEFINER 
+-- establece el esquema de búsqueda para la función, asegurando que se utilicen las tablas y funciones correctas
+SET search_path TO 'public', 'pg_temp' 
+-- SECURITY DEFINER se ejecuta con los privilegios de su propietario, 
+-- search path evita que se utilicen objetos de otros esquemas que puedan tener el mismo nombre
 AS $function$
 BEGIN
     -- Verificar que el profesional sea médico.
@@ -429,6 +450,7 @@ DECLARE
     v_dni INTEGER;
     v_id_excluir INTEGER := NULL;
 BEGIN
+    -- obtiene el DNI del paciente a traves de su historia clinica asociada a la internacion
     SELECT h.paciente_dni
     INTO v_dni
     FROM historiaclinica h
@@ -438,15 +460,17 @@ BEGIN
         RAISE EXCEPTION 'No existe la historia clínica %.', NEW.id_historia_clinica;
     END IF;
 
+    -- si es una actualizacion, se excluye la internacion que se está modificando de la verificación de superposición
     IF TG_OP = 'UPDATE' THEN
         v_id_excluir := OLD.id_internacion;
     END IF;
 
     -- Bloquea al paciente para serializar altas de internación simultáneas.
-    PERFORM 1
+    -- PERFORM permite ejecutar una consulta sin recuperar sus resultados en una variable ni mostrarlos.
+    PERFORM 1 -- ejecuta la consulta y descarta el resultado
     FROM paciente p
-    WHERE p.dni = v_dni
-    FOR UPDATE;
+    WHERE p.dni = v_dni -- busca al paciente por su DNI
+    FOR UPDATE; -- solicita un bloqueo sobre la fila del paciente
 
     IF NOT FOUND THEN
         RAISE EXCEPTION 'No existe el paciente con DNI %.', v_dni;
@@ -458,8 +482,12 @@ BEGIN
         JOIN historiaclinica h ON h.id_historia_clinica = i.id_historia_clinica
         WHERE h.paciente_dni = v_dni
           AND i.id_internacion IS DISTINCT FROM v_id_excluir
+          -- compara la fecha de ingreso de una internación existente con la fecha de egreso de la nueva internación.
+          -- infinity se utiliza para representar una fecha futura indefinida, lo que permite que la comparación funcione incluso si la fecha de egreso es NULL (es decir, la internación aún está en curso).
           AND i.fecha_ingreso <= COALESCE(NEW.fecha_egreso, 'infinity'::date)
+          -- compara la fecha de egreso de una internación existente con la fecha de ingreso de la nueva internación.
           AND COALESCE(i.fecha_egreso, 'infinity'::date) >= NEW.fecha_ingreso
+          -- COALESCE se utiliza para manejar casos en los que la fecha de egreso es NULL, lo que indica que la internación aún está en curso.
     ) THEN
         RAISE EXCEPTION
             'El paciente (DNI %) ya tiene una internación que se superpone con el período indicado.',

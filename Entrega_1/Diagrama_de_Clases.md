@@ -34,20 +34,17 @@ classDiagram
     class Departamento {
         +id_departamento: INTEGER PK
         +nombre: VARCHAR
-        +id_provincia: INTEGER FK
     }
 
     class Ciudad {
         +id_ciudad: INTEGER PK
         +nombre: VARCHAR
         +codigo_postal: INTEGER
-        +id_departamento: INTEGER FK
     }
 
     class Barrio {
         +id_barrio: INTEGER PK
         +nombre: VARCHAR
-        +id_ciudad: INTEGER FK
     }
 
     class Obra_Social {
@@ -61,8 +58,6 @@ classDiagram
         +apellido: VARCHAR
         +domicilio: VARCHAR
         +fecha_nacimiento: DATE
-        +id_barrio: INTEGER FK
-        +id_obra_social: INTEGER FK
         +nro_afiliado: INTEGER
     }
 
@@ -71,7 +66,6 @@ classDiagram
         +nombre: VARCHAR
         +direccion: VARCHAR
         +fecha_inauguracion: DATE
-        +id_barrio: INTEGER FK
     }
 
     class HorarioCentro {
@@ -79,7 +73,6 @@ classDiagram
         +dia: dias
         +horario_apertura: TIME
         +horario_cierre: TIME
-        +id_centro: INTEGER FK
     }
 
     class Proveedor {
@@ -109,15 +102,11 @@ classDiagram
         +nombre: VARCHAR
         +cant_medicos_asist: INTEGER
         +cant_enferm_asist: INTEGER
-        +id_especializacion_requerida: INTEGER FK
         +es_internacion: BOOLEAN
     }
 
     class Servicio {
         +id_servicio: INTEGER PK
-        +id_centro: INTEGER FK
-        +id_tipo_servicio: INTEGER FK
-        +medico_a_cargo_matricula: INTEGER FK
     }
 
     class HorarioServicio {
@@ -125,7 +114,6 @@ classDiagram
         +dia: dias
         +horario_apertura: TIME
         +horario_cierre: TIME
-        +id_servicio: INTEGER FK
     }
 
     class AsignacionServicio {
@@ -141,9 +129,6 @@ classDiagram
         +dia_visita: DATE
         +diagnostico: TEXT
         +tratamiento: TEXT
-        +paciente_dni: INTEGER FK
-        +id_servicio: INTEGER FK
-        +medico_matricula: INTEGER FK
     }
 
     class Internacion {

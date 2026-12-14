@@ -51,15 +51,22 @@ GRANT USAGE ON SCHEMA public
 TO rol_medico, rol_administrativo, rol_auditor;
 
 -- 5. Revocar EXECUTE a PUBLIC antes de conceder permisos particulares.
+-- hacemos esto para evitar que cualquier usuario pueda ejecutar funciones y procedimientos sin autorización.
 DO $$
 DECLARE
+-- r RECORD es una variable que se utiliza para iterar sobre los resultados de la consulta que obtiene todas las funciones y procedimientos en el esquema público.
     r RECORD;
 BEGIN
     FOR r IN
         SELECT p.oid::regprocedure AS firma, p.prokind
+        -- catalogo del sistema de postgres, 
+        -- Contiene información sobre las funciones, procedimientos y otras rutinas registradas en la base de datos.
         FROM pg_proc p
+        -- pg_namespace es otro catálogo del sistema. 
+        -- Contiene información sobre los esquemas.
+        -- El JOIN permite relacionar cada función o procedimiento con el esquema al que pertenece.
         JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = 'public'
+        WHERE n.nspname = 'public' -- solo rutinas que pertenecen al esquema public
     LOOP
         IF r.prokind = 'p' THEN
             EXECUTE format('REVOKE ALL ON PROCEDURE %s FROM PUBLIC', r.firma);
@@ -76,7 +83,9 @@ DECLARE
 BEGIN
     FOR r IN
         SELECT c.relname, c.relkind
+        -- contiene información sobre relaciones y objetos como tablas, vistas, secuencias, etc.
         FROM pg_class c
+        -- permite identificar a qué esquema pertenece cada objeto.
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public'
           AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
